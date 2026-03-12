@@ -1,0 +1,23 @@
+
+
+{
+  "analysis_summary": "基于文档内容，暴露性因子中地形高程对水流方向和积水形成起决定性作用，不透水地表通过径流系数直接影响排水能力，植被覆盖的缓冲作用次于地形因素，TWI反映微观地形水分富集度。脆弱性中人口密度直接影响受灾损失规模，道路密度通过交通中断程度决定救援难度。",
+  "exposure_ahp": {
+    "factors": ["Elevation", "Impervious_Surface", "Vegetation", "TWI"],
+    "matrix": [
+      [1, 5, 9, 7],
+      [0.2, 1, 3, 2],
+      [0.11, 0.33, 1, 0.5],
+      [0.14, 0.5, 2, 1]
+    ],
+    "evidence_citation": "地形高程决定水流方向（Doc ID: 3）；不透水地表CN参数达85（Doc ID: 1）；植被覆盖NDVI中心区低导致风险高（Doc ID: 1）；TWI量化土壤湿润度（Doc ID: 10）"
+  },
+  "vulnerability_ahp": {
+    "factors": ["Population_Density", "Road_Density"],
+    "matrix": [
+      [1, 7],
+      [0.14, 1]
+    ],
+    "evidence_citation": "人口密度与经济损失正相关（Doc ID: 10）；道路积水影响交通瘫痪（Doc ID: 1）"
+  }
+}

@@ -1,0 +1,34 @@
+[project]
+name = "risk-agent"
+version = "0.1.0"
+description = "AHP-based Risk Assessment Agent with LangChain + LangGraph"
+authors = [
+    {name = "Risk Agent Team"}
+]
+requires-python = ">=3.10"
+dependencies = [
+    "langchain>=0.1.0",
+    "langchain-core>=0.1.0",
+    "langchain-openai>=0.0.5",
+    "langgraph>=0.0.20",
+    "numpy>=1.24.0",
+    "pandas>=2.0.0",
+    "geopandas>=0.13.0",
+    "folium>=0.14.0",
+    "mapclassify>=2.5.0",
+    "typer>=0.9.0",
+    "rich>=13.0.0",
+    "pydantic>=2.0.0",
+    "python-dotenv>=1.0.0",
+]
+
+[project.scripts]
+risk-agent = "src.main:app"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
