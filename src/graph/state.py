@@ -1,57 +1,42 @@
 # -*- coding: utf-8 -*-
 """
-LangGraph 状态定义
+LangGraph 状态定义 - 分区AHP风险评估
 """
-from typing import TypedDict, Annotated, List, Dict, Optional, Sequence, Callable
+from typing import TypedDict, Annotated, List, Dict, Optional, Sequence
 from langgraph.graph import add_messages
 from langchain_core.messages import BaseMessage
-import operator
-
-
-def append_samples(left: List[Dict], right: List[Dict]) -> List[Dict]:
-    """追加样本到列表"""
-    if not left:
-        return right
-    if not right:
-        return left
-    return left + right
 
 
 class RiskAssessmentState(TypedDict):
-    """风险评估智能体的全局状态"""
+    """分区AHP风险评估智能体的全局状态"""
 
-    # 消息历史
+    # ========== 消息历史 ==========
     messages: Annotated[Sequence[BaseMessage], add_messages]
 
     # ========== 输入 ==========
-    user_description: str
-    fishnet_path: str  # ArcMap 处理好的 7 因子渔网（包含雨量）
+    user_description: str  # 暴雨场景描述
+    fishnet_path: str  # 渔网数据路径 (ArcMap 处理好的 7 因子渔网)
     water_points_path: Optional[str]  # 历史积水点数据（可选）
 
-    # ========== AHP 打分 ==========
-    llm_output: Optional[str]
-    ahp_json: Optional[Dict]
-    exposure_matrix: Optional[List[List[float]]]
-    vulnerability_matrix: Optional[List[List[float]]]
+    # ========== 空间分区 ==========
+    zones: Optional[Dict[str, Dict]]  # 分区信息 (zone_0, zone_1, ...)
+    zone_assignments: Optional[List[int]]  # 每个渔网的分区ID
+    zone_weights: Optional[Dict[str, Dict]]  # 各分区的 AHP 权重（平均后）
+    zoned_shp_path: Optional[str]  # 带分区标签的渔网路径
 
-    # ========== 样本收集 ==========
-    all_samples: Annotated[List[Dict], append_samples]
-    sample_count: int
-
-    # ========== 一致性检验结果 ==========
-    consistency_result: Optional[Dict]
-    passed_consistency: bool
-
-    # ========== 最终权重 ==========
-    final_weights: Optional[Dict[str, float]]
+    # ========== 循环 AHP 采样控制 ==========
+    current_zone_index: Optional[int]  # 当前处理的分区索引 (0-based)
+    zone_sample_weights: Optional[Dict[str, List[Dict]]]  # 各分区的有效样本权重列表
+    zone_sample_counts: Optional[Dict[str, int]]  # 各分区的有效样本计数
+    target_samples_per_zone: int  # 每个分区的目标样本数 (默认 5)
+    max_attempts_per_zone: int  # 最大尝试次数 (防止无限循环，默认 20)
+    current_zone_attempts: Optional[int]  # 当前分区的已尝试次数
 
     # ========== 输出 ==========
-    output_dir: str
-    json_output_path: Optional[str]
-    risk_map_path: Optional[str]
+    output_dir: str  # 输出目录
+    json_output_path: Optional[str]  # JSON输出路径
+    risk_map_path: Optional[str]  # 风险地图路径
 
     # ========== 流程控制 ==========
-    current_step: str
-    error_message: Optional[str]
-    retry_count: int
-    max_retries: int
+    current_step: str  # 当前步骤
+    error_message: Optional[str]  # 错误信息

@@ -1,11 +1,10 @@
 # -*- coding: utf-8 -*-
 """
-CLI 入口
+CLI 入口 - 分区AHP风险评估智能体
 """
+import sys
 import typer
 from rich.console import Console
-import sys
-import asyncio
 from pathlib import Path
 import logging
 
@@ -33,10 +32,11 @@ def run(
     water_points: str = typer.Option(None, "--water-points", "-w", help="历史积水点 CSV 路径 (可选)"),
     output: str = typer.Option("data/output", "--output", "-o", help="输出目录")
 ):
-    """运行风险评估"""
-    console.print("[bold blue]🚀 启动风险评估智能体...[/bold blue]")
+    """运行分区AHP风险评估（空间变权）"""
+    console.print("[bold blue]🚀 启动分区AHP风险评估智能体...[/bold blue]")
     console.print(f"[yellow]📝 场景: {description}[/yellow]")
     console.print(f"[yellow]🗺️ 渔网: {fishnet}[/yellow]")
+    console.print(f"[cyan]📍 模式: 分区 AHP (空间变权)[/cyan]")
     if water_points:
         console.print(f"[yellow]💧 积水点: {water_points}[/yellow]")
     console.print()
@@ -68,9 +68,10 @@ def demo(
         "主要道路积水导致交通瘫痪。"
     )
 
-    console.print("[bold blue]🚀 启动风险评估智能体 (演示模式)...[/bold blue]")
+    console.print("[bold blue]🚀 启动分区AHP风险评估智能体 (演示模式)...[/bold blue]")
     console.print(f"[yellow]📝 场景: {description}[/yellow]")
     console.print(f"[yellow]🗺️ 渔网: {fishnet}[/yellow]")
+    console.print(f"[cyan]📍 模式: 分区 AHP (空间变权)[/cyan]")
     if water_points:
         console.print(f"[yellow]💧 积水点: {water_points}[/yellow]")
     console.print()
@@ -91,8 +92,8 @@ def demo(
 @app.command()
 def version():
     """显示版本信息"""
-    console.print("[bold]Risk Agent[/bold] - AHP 风险评估智能体")
-    console.print("Version: [cyan]0.1.0[/cyan]")
+    console.print("[bold]Risk Agent[/bold] - 分区AHP风险评估智能体")
+    console.print("Version: [cyan]0.2.0[/cyan]")
     console.print("基于 LangChain + LangGraph")
 
 

@@ -34,11 +34,10 @@ AHP_SYSTEM_PROMPT = """你是一个专业的风险评估专家，精通层次分
 
 ## 输出格式
 
-请严格按照以下 JSON 格式输出：
+请严格按照以下 JSON 格式输出（不要添加任何其他文字说明）：
 
 ```json
 {{
-    "analysis_summary": "基于场景描述和参考知识的分析摘要...",
     "exposure_ahp": {{
         "factors": ["Elevation", "Impervious_Surface", "Vegetation", "TWI"],
         "matrix": [
