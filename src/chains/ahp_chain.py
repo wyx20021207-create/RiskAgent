@@ -53,9 +53,12 @@ def run_ahp_scoring(user_description: str, use_rag: bool = True) -> str:
             rag_context = ""
 
     # 调用 LLM 进行 AHP 打分（场景描述 + 知识库补充）
+    logger.info("准备调用 LLM 进行 AHP 打分...")
     chain = create_ahp_chain()
+    logger.info(f"AHP 链已创建，开始调用 LLM (user_description: {len(user_description)} 字符, rag_context: {len(rag_context)} 字符)")
     result = chain.invoke({
         "user_description": user_description,
         "rag_context": rag_context
     })
+    logger.info(f"LLM 调用完成，获得结果: {len(result)} 字符")
     return result

@@ -18,6 +18,7 @@ if str(project_root) not in sys.path:
 from src.graph.state import RiskAssessmentState
 from src.graph.tools.gwr_zone_tool import create_gwr_zones
 from src.chains.ahp_chain import run_ahp_scoring
+from config.path_config import get_output_path, OUTPUT_FILES
 
 logger = logging.getLogger(__name__)
 
@@ -351,9 +352,10 @@ def _generate_zonal_map(
         logger.info(f"转换坐标系: {gdf.crs} -> EPSG:4326")
         gdf = gdf.to_crs('EPSG:4326')
 
-    # 获取中心点
-    center_lat = gdf.geometry.centroid.y.mean()
-    center_lon = gdf.geometry.centroid.x.mean()
+    # 获取中心点 (使用 bounds 避免地理坐标系下 centroid 警告)
+    bounds = gdf.total_bounds  # [minx, miny, maxx, maxy]
+    center_lon = (bounds[0] + bounds[2]) / 2
+    center_lat = (bounds[1] + bounds[3]) / 2
 
     # 创建地图
     m = folium.Map(
@@ -435,7 +437,7 @@ def generate_risk_map_node(state: RiskAssessmentState) -> RiskAssessmentState:
     import geopandas as gpd
     import numpy as np
 
-    output_path = f"{state['output_dir']}/risk_map.html"
+    output_path = str(get_output_path(OUTPUT_FILES["risk_map"], state["output_dir"].name))
 
     # 加载带分区标签的渔网
     gdf = gpd.read_file(state["zoned_shp_path"])
@@ -556,7 +558,7 @@ def generate_risk_map_node(state: RiskAssessmentState) -> RiskAssessmentState:
     state["risk_map_path"] = result
 
     # 保存分区权重 JSON
-    json_path = f"{state['output_dir']}/ahp_output.json"
+    json_path = str(get_output_path(OUTPUT_FILES["ahp_output"], state["output_dir"].name))
     with open(json_path, 'w', encoding='utf-8') as f:
         json.dump({
             "zones": state["zones"],
@@ -576,6 +578,71 @@ def generate_risk_map_node(state: RiskAssessmentState) -> RiskAssessmentState:
                  f"  • JSON: {json_path}\n" +
                  water_info +
                  f"\n✅ 分区风险评估流程完成!"
+    ))
+
+    return state
+
+
+# ========== 新增：GIS处理节点 ==========
+
+def generate_fishnet_from_rasters_node(state: RiskAssessmentState) -> RiskAssessmentState:
+    """从栅格数据生成渔网节点"""
+    from src.graph.tools.gis_integration_tool import generate_fishnet_from_rasters
+
+    logger.info("=== 节点: generate_fishnet_from_rasters ===")
+
+    result = generate_fishnet_from_rasters.invoke({
+        "raster_files": state["raster_data_paths"],
+        "boundary_shp": state["boundary_shp_path"],
+        "grid_size": state.get("grid_size", 1000),
+        "output_dir": state["output_dir"]
+    })
+
+    state["fishnet_path"] = result["fishnet_path"]
+    state["generated_fishnet_path"] = result["fishnet_path"]
+
+    state["messages"].append(AIMessage(
+        content=f"🗺️ 渔网生成完成\n" +
+                 f"  • 网格数: {result['grid_count']}\n" +
+                 f"  • 因子: {', '.join(result['factors'])}\n" +
+                 f"  • 坐标系: {result['crs']}\n" +
+                 f"  • 路径: {result['fishnet_path']}"
+    ))
+
+    return state
+
+
+def validate_fishnet_node(state: RiskAssessmentState) -> RiskAssessmentState:
+    """验证渔网数据完整性节点"""
+    from src.graph.tools.gis_integration_tool import validate_fishnet_completeness
+    import geopandas as gpd
+
+    logger.info("=== 节点: validate_fishnet ===")
+
+    validation = validate_fishnet_completeness.invoke({
+        "fishnet_path": state["fishnet_path"]
+    })
+
+    if not validation["is_valid"]:
+        error_msg = f"渔网数据验证失败: 缺少字段 {validation['missing_fields']}"
+        logger.error(error_msg)
+        state["error_message"] = error_msg
+        state["current_step"] = "error"
+        return state
+
+    # 统计信息
+    stats_text = "\n".join([
+        f"  • {field}: {stats['min']:.2f} ~ {stats['max']:.2f} (均值: {stats['mean']:.2f})"
+        for field, stats in validation["statistics"].items()
+    ])
+
+    gdf = gpd.read_file(state["fishnet_path"])
+
+    state["messages"].append(AIMessage(
+        content=f"✅ 渔网数据验证通过\n" +
+                 f"  • 网格数: {len(gdf)}\n" +
+                 f"  • 字段完整性: ✓\n" +
+                 stats_text
     ))
 
     return state

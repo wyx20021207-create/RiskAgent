@@ -15,8 +15,14 @@ class RiskAssessmentState(TypedDict):
 
     # ========== 输入 ==========
     user_description: str  # 暴雨场景描述
-    fishnet_path: str  # 渔网数据路径 (ArcMap 处理好的 7 因子渔网)
+    fishnet_path: Optional[str]  # 渔网数据路径 (ArcMap 处理好的 7 因子渔网，或由GIS工具生成)
     water_points_path: Optional[str]  # 历史积水点数据（可选）
+
+    # ========== 新增：GIS数据输入 ==========
+    raster_data_paths: Optional[Dict[str, str]]  # 栅格文件路径映射 {"dem": "path/to/dem.tif", ...}
+    boundary_shp_path: Optional[str]  # 行政区划边界路径
+    grid_size: Optional[float]  # 渔网网格大小（米）
+    generated_fishnet_path: Optional[str]  # 由GIS工具生成的渔网路径
 
     # ========== 空间分区 ==========
     zones: Optional[Dict[str, Dict]]  # 分区信息 (zone_0, zone_1, ...)

@@ -35,5 +35,7 @@ def get_llm(temperature: float = 0, api_key: Optional[str] = None) -> ChatOpenAI
         base_url=SILICONFLOW_BASE_URL,
         model=SILICONFLOW_MODEL,
         api_key=api_key,
-        temperature=temperature
+        temperature=temperature,
+        timeout=120,  # 120秒超时
+        request_timeout=120  # 请求超时
     )
