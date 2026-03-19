@@ -33,12 +33,13 @@ TEMP_DIR = PROJECT_ROOT / "data" / "temp"
 BACKUP_DIR = PROJECT_ROOT / "data" / "backup"
 
 
-def get_output_path(filename: str, subdir: str = None) -> Path:
+def get_output_path(filename: str, output_dir: str = None, subdir: str = None) -> Path:
     """
     获取输出文件完整路径
 
     Args:
         filename: 文件名 (使用 OUTPUT_FILES 中的 key 或直接文件名)
+        output_dir: 输出目录 (可选，默认使用配置文件中的 OUTPUT_DIR)
         subdir: 子目录 (可选)
 
     Returns:
@@ -47,9 +48,12 @@ def get_output_path(filename: str, subdir: str = None) -> Path:
     # 如果是预定义的 key，获取实际文件名
     actual_filename = OUTPUT_FILES.get(filename, filename)
 
+    # 使用传入的 output_dir 或配置中的默认值
+    base_dir = Path(output_dir) if output_dir else OUTPUT_DIR
+
     if subdir:
-        return OUTPUT_DIR / subdir / actual_filename
-    return OUTPUT_DIR / actual_filename
+        return base_dir / subdir / actual_filename
+    return base_dir / actual_filename
 
 
 def get_input_path(filename: str) -> Path:

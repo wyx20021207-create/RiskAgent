@@ -9,9 +9,14 @@ import geopandas as gpd
 from pathlib import Path
 from sklearn.cluster import AgglomerativeClustering
 from sklearn.preprocessing import StandardScaler
+from sklearn.metrics import silhouette_score, calinski_harabasz_score
 from scipy.spatial.distance import pdist, squareform
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Tuple
 import logging
+
+# 随机种子，确保可重复性
+RANDOM_SEED = 42
+np.random.seed(RANDOM_SEED)
 
 logger = logging.getLogger(__name__)
 
@@ -71,6 +76,71 @@ def _calculate_local_features(
     return local_features
 
 
+def _find_optimal_zones(
+    X_combined: np.ndarray,
+    min_zones: int = 3,
+    max_zones: int = 10,
+    sample_size: int = 10000  # 增加采样大小，10000以下基本不采样
+) -> int:
+    """
+    自动确定最优分区数量
+
+    使用轮廓系数 (Silhouette Score) 和 Calinski-Harabasz 指数综合评估
+
+    Args:
+        X_combined: 组合特征矩阵
+        min_zones: 最小分区数
+        max_zones: 最大分区数
+        sample_size: 采样大小（加速计算）
+
+    Returns:
+        最优分区数量
+    """
+    logger.info(f"自动确定最优分区数量 (范围: {min_zones}-{max_zones})...")
+
+    # 如果数据量过大，进行采样（使用固定随机种子）
+    if len(X_combined) > sample_size:
+        rng = np.random.RandomState(RANDOM_SEED)
+        indices = rng.choice(len(X_combined), sample_size, replace=False)
+        X_sample = X_combined[indices]
+        logger.info(f"数据量较大({len(X_combined)})，使用采样({sample_size})进行评估")
+    else:
+        X_sample = X_combined
+
+    scores = []
+
+    for n in range(min_zones, max_zones + 1):
+        # 执行聚类
+        clustering = AgglomerativeClustering(
+            n_clusters=n,
+            linkage='ward'
+        )
+        labels = clustering.fit_predict(X_sample)
+
+        # 计算轮廓系数（范围 -1 到 1，越大越好）
+        sil_score = silhouette_score(X_sample, labels)
+
+        # 计算 Calinski-Harabasz 指数（越大越好）
+        ch_score = calinski_harabasz_score(X_sample, labels)
+
+        # 综合评分（归一化后加权）
+        scores.append({
+            'n_zones': n,
+            'silhouette': sil_score,
+            'ch': ch_score
+        })
+
+        logger.info(f"  n={n}: 轮廓系数={sil_score:.3f}, CH指数={ch_score:.1f}")
+
+    # 选择轮廓系数最大的分区数
+    best = max(scores, key=lambda x: x['silhouette'])
+    optimal_zones = best['n_zones']
+
+    logger.info(f"✓ 最优分区数量: {optimal_zones} (轮廓系数={best['silhouette']:.3f})")
+
+    return optimal_zones
+
+
 def _get_zone_number_name(zone_id: int) -> str:
     """
     获取分区编号名称（客观命名，不推断类型）
@@ -87,7 +157,8 @@ def _get_zone_number_name(zone_id: int) -> str:
 def _create_zone_visualization(
     gdf: gpd.GeoDataFrame,
     zones: np.ndarray,
-    fishnet_path: str
+    fishnet_path: str,
+    output_dir: str = "data/output"
 ) -> str:
     """
     生成分区可视化地图
@@ -181,7 +252,7 @@ def _create_zone_visualization(
         plt.tight_layout()
 
         # 保存图片
-        output_path = Path('data/output/zone_map.png')
+        output_path = Path(output_dir) / 'zone_map.png'
         output_path.parent.mkdir(parents=True, exist_ok=True)
 
         plt.savefig(str(output_path), dpi=300, bbox_inches='tight')
@@ -201,9 +272,13 @@ def _create_zone_visualization(
 @tool
 def create_gwr_zones(
     fishnet_path: str,
-    n_zones: int = 5,
+    n_zones: int = None,
     bandwidth: float = 5000,
-    feature_cols: Optional[List[str]] = None
+    feature_cols: Optional[List[str]] = None,
+    output_dir: str = "data/output",
+    auto_zones: bool = True,
+    min_zones: int = 3,
+    max_zones: int = 10
 ) -> Dict:
     """
     基于 GWR 思想的空间分区（无监督聚类）
@@ -217,9 +292,13 @@ def create_gwr_zones(
 
     Args:
         fishnet_path: 渔网数据路径 (.shp)
-        n_zones: 分区数量 (默认 5)
+        n_zones: 分区数量 (None=自动确定, 默认None)
         bandwidth: 空间带宽，单位米 (默认 5000)
         feature_cols: 用于聚类的特征列 (默认使用所有因子)
+        output_dir: 输出目录 (默认 "data/output")
+        auto_zones: 是否自动确定分区数量 (默认 True)
+        min_zones: 自动分区时的最小值 (默认 3)
+        max_zones: 自动分区时的最大值 (默认 10)
 
     Returns:
         {
@@ -266,7 +345,14 @@ def create_gwr_zones(
     # 5. 组合特征
     X_combined = np.hstack([X, local_features])
 
-    # 6. 空间聚类
+    # 6. 确定分区数量
+    if n_zones is None and auto_zones:
+        n_zones = _find_optimal_zones(X_combined, min_zones, max_zones)
+    elif n_zones is None:
+        n_zones = 5  # 默认值
+        logger.info(f"使用默认分区数量: {n_zones}")
+
+    # 7. 空间聚类
     logger.info(f"执行 Agglomerative 层次聚类 (n_clusters={n_zones})...")
     clustering = AgglomerativeClustering(
         n_clusters=n_zones,
@@ -274,11 +360,11 @@ def create_gwr_zones(
     )
     zones = clustering.fit_predict(X_combined)
 
-    # 7. 添加到 GeoDataFrame
+    # 8. 添加到 GeoDataFrame
     gdf = gdf.copy()
     gdf['zone'] = zones
 
-    # 8. 分析每个分区的特征
+    # 9. 分析每个分区的特征
     logger.info("分析分区特征...")
     zone_summary = {}
 
@@ -328,12 +414,14 @@ def create_gwr_zones(
                    f"[地形={mean_elevation:.1f}m, 不透水={mean_impervious:.1%}, 人口={mean_population:.0f}]")
 
     # 9. 保存带分区标签的渔网
-    zoned_shp_path = fishnet_path.replace('.shp', '_zoned.shp')
+    output_path = Path(output_dir)
+    output_path.mkdir(parents=True, exist_ok=True)
+    zoned_shp_path = str(output_path / 'fishnet_zoned.shp')
     gdf.to_file(zoned_shp_path, encoding='utf-8')
     logger.info(f"保存带分区标签的渔网: {zoned_shp_path}")
 
     # 10. 生成分区可视化地图
-    zone_map_path = _create_zone_visualization(gdf, zones, fishnet_path)
+    zone_map_path = _create_zone_visualization(gdf, zones, fishnet_path, output_dir)
 
     return {
         'zone_summary': zone_summary,

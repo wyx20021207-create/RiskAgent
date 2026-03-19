@@ -27,11 +27,11 @@ def create_zones_node(state: RiskAssessmentState) -> RiskAssessmentState:
     """空间分区节点"""
     logger.info("=== 节点: create_zones ===")
 
-    # 执行 GWR 空间分区
+    # 执行 GWR 空间分区（自动确定最优分区数量）
     zone_result = create_gwr_zones.invoke({
         "fishnet_path": state["fishnet_path"],
-        "n_zones": 5,  # 默认 5 个分区
-        "bandwidth": 5000  # 5km 带宽
+        "bandwidth": 5000,  # 5km 带宽
+        "output_dir": state["output_dir"]
     })
 
     # 保存分区结果
@@ -437,7 +437,7 @@ def generate_risk_map_node(state: RiskAssessmentState) -> RiskAssessmentState:
     import geopandas as gpd
     import numpy as np
 
-    output_path = str(get_output_path(OUTPUT_FILES["risk_map"], state["output_dir"].name))
+    output_path = str(get_output_path(OUTPUT_FILES["risk_map"], str(state["output_dir"])))
 
     # 加载带分区标签的渔网
     gdf = gpd.read_file(state["zoned_shp_path"])
@@ -558,7 +558,7 @@ def generate_risk_map_node(state: RiskAssessmentState) -> RiskAssessmentState:
     state["risk_map_path"] = result
 
     # 保存分区权重 JSON
-    json_path = str(get_output_path(OUTPUT_FILES["ahp_output"], state["output_dir"].name))
+    json_path = str(get_output_path(OUTPUT_FILES["ahp_output"], str(state["output_dir"])))
     with open(json_path, 'w', encoding='utf-8') as f:
         json.dump({
             "zones": state["zones"],
