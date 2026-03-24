@@ -65,3 +65,9 @@ Thumbs.db
 # LightRAG (we can keep the source but ignore its build artifacts)
 LightRAG-main/__pycache__/
 LightRAG-main/*.egg-info/
+# Large directories and files
+LightRAG-main/
+rawdata/
+output/
+*.whl
+cp312_wheels*.txt
